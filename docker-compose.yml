@@ -38,8 +38,6 @@ services:
   service:
     build:
       context: .
-      args:
-        DB_SSL: ${DB_SSL:-}  # So that we can error out at build time if this is defined with a value of "true" (no longer supported from 2026.1).
       dockerfile: service.dockerfile
     depends_on:
       - secrets
@@ -49,7 +47,6 @@ services:
       - enketo
     volumes:
       - secrets:/etc/secrets
-      - /data/transfer:/data/transfer
     env_file:
       - ".env"
     environment:
@@ -68,6 +65,7 @@ services:
       - PGPASSWORD=${PGPASSWORD-${DB_PASSWORD:-odk}}
       - PGAPPNAME=${PGAPPNAME-odkcentral}
       # End of libpq connection env var preparation.
+      - DB_SSL=${DB_SSL:-null}
       - DB_POOL_SIZE=${DB_POOL_SIZE:-10}
       - EMAIL_FROM=${EMAIL_FROM:-no-reply@$DOMAIN}
       - EMAIL_HOST=${EMAIL_HOST:-mail}
@@ -167,7 +165,6 @@ services:
     restart: always
 volumes:
   secrets:
-  transfer:
   postgres14:
   enketo_redis_main:
   enketo_redis_cache:

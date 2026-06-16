@@ -8,15 +8,16 @@ if [[ ${SKIP_FRONTEND_BUILD-} != "" ]]; then
   echo "[build-frontend] Skipping frontend build."
 
   # Create minimal fake frontend to allow tests to pass:
-  mkdir dist dist/assets dist/fonts
+  mkdir dist dist/assets dist/fonts dist/apps dist/apps/forms
   echo > dist/blank.html
-  echo > dist/index.html '<div id="app"></div>'
+  echo > dist/index.html '<div id="root-app"></div>'
   echo > dist/android-chrome-192x192.png
   echo > dist/android-chrome-512x512.png
   echo > dist/apple-touch-icon.png
   echo > dist/favicon-16x16.png
   echo > dist/favicon-32x32.png
   echo > dist/favicon.ico
+  echo > dist/apps/forms/index.html '<div id="form-wrapper"></div>'
   echo > dist/site.webmanifest
 
   echo > dist/assets/actor-link-CHKNLRJ6.js
@@ -42,5 +43,5 @@ if [[ ${SKIP_FRONTEND_BUILD-} != "" ]]; then
   exit
 else
   npm clean-install --no-audit --fund=false --update-notifier=false
-  npm run build
+  NODE_OPTIONS="--max-old-space-size=2048" npm run build
 fi

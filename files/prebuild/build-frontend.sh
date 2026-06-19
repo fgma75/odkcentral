@@ -2,10 +2,10 @@
 set -o pipefail
 shopt -s inherit_errexit
 
-cd client
+log() { echo >&2 "[build-frontend] $*"; }
 
-if [[ ${SKIP_FRONTEND_BUILD-} != "" ]]; then
-  echo "[build-frontend] Skipping frontend build."
+if [[ $FRONTEND_BUILD_MODE = test ]]; then
+  log "Building mock frontend..."
 
   # Create minimal fake frontend to allow tests to pass:
   mkdir dist dist/assets dist/fonts dist/apps dist/apps/forms
@@ -39,9 +39,64 @@ if [[ ${SKIP_FRONTEND_BUILD-} != "" ]]; then
   }
 
   generateFile 10k-file.txt 10240
+elif [[ $FRONTEND_BUILD_MODE = source ]]; then
+  log "Building frontend from source..."
 
-  exit
-else
+  if ! [[ -d client ]]; then
+    log "!!!"
+    log "!!! No frontend repository found at ./client"
+    log "!!!"
+    log "!!! Make sure this directory is present, or change FRONTEND_BUILD_MODE."
+    log "!!!"
+    exit 1
+  fi
+  if ! [[ -f client/package.json ]]; then
+    log "!!!"
+    log "!!! No NodeJS project found in ./client"
+    log "!!!"
+    log "!!! Make sure this file is present, or change FRONTEND_BUILD_MODE."
+    log "!!!"
+    exit 1
+  fi
+
+  cd client
+
   npm clean-install --no-audit --fund=false --update-notifier=false
   NODE_OPTIONS="--max-old-space-size=2048" npm run build
+
+  mv dist ..
+elif [[ $FRONTEND_BUILD_MODE = fetch ]]; then
+  log "Fetching pre-built frontend..."
+
+  filename="dist-$FRONTEND_VERSION.tar.gz"
+  releaseMetadataUrl="https://api.github.com/repos/$FRONTEND_REPO/releases/tags/$FRONTEND_VERSION"
+
+  log "Fetching release information from $releaseMetadataUrl ..."
+  expectedShaSum="$(
+    node -e "
+      const res = await fetch('$releaseMetadataUrl');
+      const body = await res.json();
+      const { assets } = body;
+      const { digest } = assets.find(a => a.name === '$filename');
+      const [ , sha256sum ] = digest.split(':', 2);
+      console.log(sha256sum);
+    "
+  )"
+
+  artifactUrl="https://github.com/$FRONTEND_REPO/releases/download/$FRONTEND_VERSION/$filename"
+  log "Fetching release artifact from $artifactUrl ..."
+  curl --location "$artifactUrl" -o "$filename"
+
+  log "Checking download hash..."
+  echo "$expectedShaSum $filename" | sha256sum --check
+
+  log "Extracting dist bundle..."
+  tar --extract --file "$filename"
+else
+  log "!!!"
+  log "!!! Unrecognised FRONTEND_BUILD_MODE: '$FRONTEND_BUILD_MODE'"
+  log "!!!"
+  exit 1
 fi
+
+log "Completed OK."
